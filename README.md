@@ -370,6 +370,7 @@ Details importants:
 
 - `createLobby` accepte `game_mode`, `visibility`, `total_rounds`, `round_duration_seconds`, `reveal_duration_seconds`, `selected_category_ids`, `show_track_category`, `allow_early_reveal_vote`, `answer_similarity_threshold`, `min_notoriety`.
 - `min_notoriety` vaut strictement 0, 60 ou 90, defaut 0. Il utilise la notoriete effective de l'œuvre pour le comptage, le tirage, les pools et les preloads; les categories restent equilibrees dans le catalogue eligible. Aucun assouplissement silencieux si trop peu de musiques correspondent.
+- À catégorie, sélection personnalisée et contraintes de répétition identiques, le tirage privilégie les extraits couvrant la manche et sa révélation, puis ceux couvrant la manche seule. La durée disponible va du départ à la première fin connue (borne choisie ou durée de la vidéo). Si le groupe ne contient que des pistes courtes ou sans durée, elles restent jouables. Le choix reste aléatoire dans le meilleur groupe disponible. Modifier un des deux chronomètres annule les préchargements prévus pour les anciennes durées.
 - Compatibilite en entree: `min_familiarity` est traduit (1 -> 0, 2..8 -> 60, 9..10 -> 90); `min_notoriety` est prioritaire si les deux sont fournis. L'ancien champ DB est conserve et mis en miroir (1/6/9). Recharger les anciens clients pour les nouveaux comptes et libelles.
 - `listCategories` expose `track_counts_by_notoriety` (cles pourcentages entiers) pour actualiser les comptes du lobby sans nouvelle requete.
 - `createLobby` active `show_track_category` par defaut si absent.

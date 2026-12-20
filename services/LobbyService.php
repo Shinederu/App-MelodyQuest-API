@@ -470,11 +470,13 @@ class LobbyService
             $duration = $this->validateRoundDurationValue($payload['round_duration_seconds']);
             $fields[] = 'round_duration_seconds = :round_duration_seconds';
             $params['round_duration_seconds'] = $duration;
+            $clearPreloads = $clearPreloads || $duration !== (int)$lobby['round_duration_seconds'];
         }
         if (isset($payload['reveal_duration_seconds'])) {
             $duration = max(3, min((int)$payload['reveal_duration_seconds'], 60));
             $fields[] = 'reveal_duration_seconds = :reveal_duration_seconds';
             $params['reveal_duration_seconds'] = $duration;
+            $clearPreloads = $clearPreloads || $duration !== (int)$lobby['reveal_duration_seconds'];
         }
         if (isset($payload['guess_mode'])) {
             $guessMode = strtolower((string)$payload['guess_mode']);
@@ -2145,7 +2147,8 @@ class LobbyService
     private function pickEligibleTrack(int $lobbyId, array $selectedCategoryIds, array $excludedTrackIds, array $excludedFamilyIds = []): ?int
     {
         $where = ['f.is_active = 1', 't.is_active = 1', 't.is_validated = 1'];
-        $where[] = mq_notoriety_sql() . ' >= ' . (int)($this->requireLobby($lobbyId)['min_notoriety'] ?? 0);
+        $lobby = $this->requireLobby($lobbyId);
+        $where[] = mq_notoriety_sql() . ' >= ' . (int)($lobby['min_notoriety'] ?? 0);
         $params = [
             'pool_lobby_id_exists' => $lobbyId,
             'pool_lobby_id_empty' => $lobbyId,
@@ -2191,18 +2194,20 @@ class LobbyService
                     ' . mq_notoriety_join() . '
                     WHERE ' . implode(' AND ', $where);
 
-        $countStmt = $this->db->prepare('SELECT COUNT(*) AS c ' . $baseSql);
-        $countStmt->execute($params);
-        $count = (int)($countStmt->fetch()['c'] ?? 0);
-        if ($count <= 0) {
-            return null;
-        }
-
-        $offset = random_int(0, $count - 1);
+        // Prefer uninterrupted playback without making a short or custom pool unplayable.
+        // An explicit cut and a known source duration are both upper bounds.
+        $end = 'COALESCE(LEAST(t.end_offset_seconds, t.duration_seconds), t.end_offset_seconds, t.duration_seconds)';
+        $start = 'COALESCE(t.start_offset_seconds, 0)';
+        $params['round_seconds'] = (int)$lobby['round_duration_seconds'];
+        $params['full_seconds'] = $params['round_seconds'] + (int)$lobby['reveal_duration_seconds'];
         $sql = 'SELECT t.id
                 ' . $baseSql . '
-                ORDER BY t.id ASC
-                LIMIT 1 OFFSET ' . $offset;
+                ORDER BY CASE
+                    WHEN ' . $end . ' >= ' . $start . ' + :full_seconds THEN 0
+                    WHEN ' . $end . ' >= ' . $start . ' + :round_seconds THEN 1
+                    ELSE 2
+                END, RAND()
+                LIMIT 1';
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

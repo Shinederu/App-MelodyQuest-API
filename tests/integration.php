@@ -52,6 +52,42 @@ mqTest('Les nouveaux salons utilisent 30 manches, 20 secondes et la visibilite p
     mqAssertSame('public', $passive['lobby']['visibility']);
 });
 
+mqTest('Le tirage privilégie un extrait assez long, sans bloquer les petits catalogues', function () use ($db, $lobbies, $lobbyId, $categories, $tracks): void {
+    [$full, $answerOnly, $short, $unknown] = $tracks;
+    $pick = static fn(array $excluded) => mqInvokePrivate($lobbies, 'pickEligibleTrack', [$lobbyId, [$categories[0]], $excluded]);
+    $db->beginTransaction();
+    try {
+        // The 12-second intro is outside the playable window. Include an exact 20 + 10 match.
+        $db->exec("UPDATE mq_tracks SET duration_seconds=42, end_offset_seconds=NULL WHERE id=$full");
+        $db->exec("UPDATE mq_tracks SET duration_seconds=100, end_offset_seconds=32 WHERE id=$answerOnly");
+        $db->exec("UPDATE mq_tracks SET duration_seconds=100, end_offset_seconds=31 WHERE id=$short");
+        $db->exec("UPDATE mq_tracks SET duration_seconds=NULL, end_offset_seconds=NULL WHERE id=$unknown");
+        mqAssertSame($full, $pick([]));
+        mqAssertSame($answerOnly, $pick([$full]));
+        mqAssertSame($short, $pick([$full, $answerOnly, $unknown]));
+        mqAssertSame($unknown, $pick([$full, $answerOnly, $short]));
+        mqAssertSame(null, $pick([$full, $answerOnly, $short, $unknown]));
+        // An explicit cut also works without a known video duration.
+        $db->exec("UPDATE mq_tracks SET end_offset_seconds=42 WHERE id=$unknown");
+        mqAssertSame($unknown, $pick([$full]));
+    } finally {
+        $db->rollBack();
+    }
+});
+
+mqTest('Les préchargements suivent les changements de durée de manche et de révélation', function () use ($db, $lobbies, $owner, $lobbyId, $tracks): void {
+    $preload = $db->prepare('INSERT INTO mq_round_preloads (lobby_id,round_number,track_id) VALUES (?,1,?)');
+    $count = static fn() => (int)$db->query("SELECT COUNT(*) FROM mq_round_preloads WHERE lobby_id=$lobbyId")->fetchColumn();
+    foreach (['round_duration_seconds' => 20, 'reveal_duration_seconds' => 10] as $key => $initial) {
+        $preload->execute([$lobbyId, $tracks[0]]);
+        $lobbies->updateLobbyConfig($owner, $lobbyId, [$key => $initial]);
+        mqAssertSame(1, $count());
+        $lobbies->updateLobbyConfig($owner, $lobbyId, [$key => $initial + 1]);
+        mqAssertSame(0, $count());
+        $lobbies->updateLobbyConfig($owner, $lobbyId, [$key => $initial]);
+    }
+});
+
 mqTest('Le createur invite peut mettre absent et exclure un invite sans effacer son score', function () use ($db, $lobbies, $owner, $guest, $lobbyId, $code): void {
     $result = $lobbies->touchLobbyPresence($owner, $lobbyId, 'away', $guest);
     mqAssertSame($guest, $result['target_actor_id']);
