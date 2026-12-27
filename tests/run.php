@@ -13,4 +13,6 @@ require_once __DIR__ . '/TrackOptionsTest.php';
 require_once __DIR__ . '/NotorietyTest.php';
 require_once __DIR__ . '/ModerationNotificationTest.php';
 
+require_once __DIR__ . '/LegacyTransitionTest.php';
+
 mqFinishTests();

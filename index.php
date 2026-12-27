@@ -23,6 +23,7 @@ require_once __DIR__ . '/controllers/SuggestionController.php';
 require_once __DIR__ . '/controllers/AdminInsightsController.php';
 require_once __DIR__ . '/controllers/TvController.php';
 require_once __DIR__ . '/services/FamilyKnowledgeService.php';
+require_once __DIR__ . '/services/LegacyTransition.php';
 
 $body = get_body();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -30,6 +31,7 @@ $action = get_action($method, $body);
 header('Content-Type: application/json; charset=utf-8');
 
 try {
+    LegacyTransition::apply($action ?? '');
     $lobbyController = new LobbyController();
     $catalogController = new CatalogController();
     $suggestionController = new SuggestionController();

@@ -19,6 +19,9 @@ if (file_exists($authVendorAutoload)) {
 }
 
 require_once $apiRoot . '/services/RealtimeOutboxProcessor.php';
+require_once $apiRoot . '/services/LegacyTransition.php';
+require_once $apiRoot . '/config/database.php';
+if (LegacyTransition::postgres()) exit;
 
 $options = getopt('', ['loop', 'sleep-ms::', 'batch::', 'max-runtime-ms::']);
 $loop = array_key_exists('loop', $options);

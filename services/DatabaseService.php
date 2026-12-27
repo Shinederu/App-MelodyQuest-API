@@ -12,13 +12,13 @@ class DatabaseService
             return self::$pdo;
         }
 
-        $dsn = sprintf('%s:host=%s;port=%s;dbname=%s;charset=utf8mb4', DB_TYPE, DB_HOST, DB_PORT, DB_NAME);
-        self::$pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
-
+        $base = dirname(__DIR__, 2);
+        require_once (is_dir($base . '/core') ? $base . '/core' : $base . '/Module-ShinedeCore-PHP')
+            . '/database/ShinedeDatabase.php';
+        self::$pdo = \ShinedeDatabase::connect('legacy', [
+            'DB_TYPE' => DB_TYPE, 'DB_HOST' => DB_HOST, 'DB_PORT' => DB_PORT, 'DB_NAME' => DB_NAME,
+            'DB_USER' => DB_USER, 'DB_PASS' => DB_PASS,
+        ] + $_ENV);
         return self::$pdo;
     }
 }

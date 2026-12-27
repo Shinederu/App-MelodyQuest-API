@@ -752,3 +752,9 @@ Get-ChildItem P:\PROD\API\melodyquest -Force |
 - Les donnees historiques de tentatives/reponses sont utiles pour statistiques et amelioration catalogue.
 - L'anti-repetition s'appuie sur `mq_game_session_rounds` et les participants du salon; ne pas ajouter une seconde table d'historique sans besoin distinct.
 - Si une modification touche le player ou la TV, tester un vrai salon avec telephone/PC/TV avant de conclure.
+
+## Fin de service et conservation des données
+
+Le socle partagé fournit désormais ShinedeDatabase et ShinedeSession. L’ancienne version fonctionne sur MySQL jusqu’à la fin des parties. Avec MQ_LEGACY_DRAIN=1 dans l’environnement serveur, elle refuse la création, le rejeu et les modifications directes du catalogue. Les joueurs peuvent terminer les salons ouverts. Attendre que tous les salons soient fermés, que mq_realtime_outbox soit vide et que toutes les demandes de correction soient traitées. Une réponse 410 invite ensuite les joueurs à ouvrir Next. Désactiver le drainage rétablit le comportement habituel tant que MySQL est le moteur actif.
+
+Le domaine historique transféré dans PostgreSQL est une archive. L’ancienne API y répond 410 sans ouvrir de connexion métier et le worker historique doit être arrêté avant le changement de moteur. Le script 005 du dépôt Next API réunit les historiques de jeu et de correction et dédoublonne les votes. Ne jamais activer le drainage avant d’avoir validé la disponibilité de Next.
